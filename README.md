@@ -79,6 +79,39 @@ for the driver interface and the AD5593R driver as a reference implementation.
 - See [testomatic_io/pinout.py](testomatic_io/pinout.py) for the full GPIO
   pin map (power rail relays, button, beeper, IOMOD interrupt line)
 
+### Enabling I2C bus 0
+
+I2C bus 0 (the `ID_SD`/`ID_SC` pins, GPIO0/GPIO1) is disabled by default —
+it's reserved for HAT ID EEPROM detection and isn't brought up by the normal
+`raspi-config` "Enable I2C" option, which only enables bus 1. Without it,
+`open_i2c_bus0()` (used by `Chassis.hat_eeprom` and `TestModule.eeprom`)
+fails with a misleading error like:
+
+```
+ValueError: No Hardware I2C on (scl,sda)=(1, 0)
+Valid I2C ports: ((1, 3, 2), (0, 1, 0), (10, 45, 44)).
+Make sure I2C is enabled.
+```
+
+`(0, 1, 0)` in that list looks like a match for the requested `(1, 0)`, which
+is what makes this misleading — the pins *are* the right ones for bus 0.
+Blinka's `busio.I2C` matches the pin pair first, then tries to actually open
+that bus; if the bus isn't enabled at the OS level, opening it raises
+internally and Blinka silently falls through to try the next candidate
+before eventually raising this "no hardware I2C" error, without indicating
+that a pin match was in fact found.
+
+To fix it, enable the `i2c_vc` device tree overlay and reboot:
+
+```bash
+echo "dtparam=i2c_vc=on" | sudo tee -a /boot/firmware/config.txt
+sudo reboot
+```
+
+(On older Raspberry Pi OS releases the file is `/boot/config.txt` instead of
+`/boot/firmware/config.txt`.) After rebooting, `ls /dev/i2c-*` should list
+the new bus.
+
 ## Dependencies
 
 ```bash
