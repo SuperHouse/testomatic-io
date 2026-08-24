@@ -350,6 +350,14 @@ Once registered, modules using that chip are detected and used automatically
 
 ## Running Examples
 
+Examples live in [`examples/`](examples/) in the repo and are included in
+the source distribution (sdist), but are **not** installed into a venv's
+`site-packages` — they're demo scripts to read and run from a checkout, not
+importable library code. Since this package normally needs a real Testomatic
+chassis and is installed with `pip install -e .` from a git clone (see
+[Dependencies](#dependencies)), the `examples/` directory is already right
+there alongside the code; there's nothing extra to install.
+
 ### Basic Example
 ```bash
 python examples/testomatic_io_example.py

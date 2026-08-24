@@ -104,3 +104,42 @@ Everything except the two EEPROMs lives on I2C bus 1 (`board.I2C()`, the same bu
 ### Not yet implemented
 
 Thermal camera capture (MLX90640 over serial, RPi GPIO14/15) is planned but was explicitly deferred out of the initial `testomatic-io` restructure — no stub module exists for it yet.
+
+### Claude Code memory is shared across machines via a symlink
+
+The user (jon) works on this repo from two machines (a Mac Mini and a MacBook
+Pro), swapping between them, with the repo synced by Dropbox. Claude Code's
+per-project auto-memory normally lives under `~/.claude/projects/<encoded-repo-path>/memory/`,
+which is *not* inside the synced Dropbox tree, so each machine used to build
+up its own separate, non-shared memory store for what is really the same
+project.
+
+Fixed by relocating the memory directory into the repo's already-gitignored
+`.claude/` folder (so it travels with the Dropbox sync but never gets
+committed) and symlinking Claude Code's expected location to it:
+
+```bash
+# One-time setup already done on the machine at /Users/jon/Dropbox/src/testomatic-io:
+mv ~/.claude/projects/-Users-jon-Dropbox-src-testomatic-io/memory .claude/memory
+ln -s "$(pwd)/.claude/memory" ~/.claude/projects/-Users-jon-Dropbox-src-testomatic-io/memory
+```
+
+**To do on the other machine**, once this repo is synced there too: back up or
+merge that machine's existing `~/.claude/projects/<its-encoded-repo-path>/memory/`
+if it has content worth keeping (it won't, if this is done soon after the
+first-machine setup), then remove it and symlink it to this same
+`.claude/memory` folder, e.g.:
+
+```bash
+rm -rf ~/.claude/projects/<its-encoded-repo-path>/memory
+ln -s "$(pwd)/.claude/memory" ~/.claude/projects/<its-encoded-repo-path>/memory
+```
+
+`<its-encoded-repo-path>` is the absolute path to this repo on that machine
+with `/` replaced by `-` (matching whatever directory Claude Code already
+created under `~/.claude/projects/` for this repo there). Once both machines
+symlink to the same `.claude/memory`, memory files read/written by Claude
+Code are the same physical files on both, kept in sync by Dropbox like any
+other file in this folder. This assumes the two machines aren't running
+Claude Code sessions on this repo at the same moment — concurrent writes
+from both at once could race.
