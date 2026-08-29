@@ -132,6 +132,22 @@ logic by stubbing `board`, `tca9548a`, `gpiod`, and `busio` with
 fakes before importing `testomatic_io`, rather than trying to run it
 directly.
 
+`rpi-lgpio` (declared above, alongside `gpiod`) is what lets `import board`
+succeed at all on a Raspberry Pi: Blinka's own board/pin detection needs
+`RPi.GPIO` importable even though this package only asks Blinka for I2C.
+Before this was a declared dependency, installing on a fresh Raspberry Pi OS
+(Bookworm or later) failed several layers deep in `adafruit_blinka` with
+`ModuleNotFoundError: No module named 'RPi'` — a real GPIO backend was
+missing, but nothing in the error said so. `rpi-lgpio` fixes this by
+providing the same `RPi.GPIO` import name on top of the modern `gpiochip`
+character-device API, so it works unmodified across old and new Raspberry Pi
+OS releases. If you ever see that error anyway (e.g. an editable install from
+before this was added), install it directly:
+
+```bash
+pip install rpi-lgpio
+```
+
 ## Tests
 
 ```bash

@@ -105,6 +105,8 @@ Everything except the two EEPROMs lives on I2C bus 1 (`board.I2C()`, the same bu
 
 Thermal camera capture (MLX90640 over serial, RPi GPIO14/15) is planned but was explicitly deferred out of the initial `testomatic-io` restructure — no stub module exists for it yet.
 
+Removing the remaining Adafruit Blinka dependency (currently just `board.I2C()`/`busio.I2C()` bus opening plus the `adafruit_ina260`/`adafruit_24lc32` device drivers — the IOMOD/mux stack is already Blinka-free) is planned but not started; see [BLINKA_REMOVAL_PLAN.md](BLINKA_REMOVAL_PLAN.md) for the staged plan and rationale (it traces back to the `rpi-lgpio` fix for the `ModuleNotFoundError: No module named 'RPi'` install failure).
+
 ### Claude Code memory is shared across machines via a symlink
 
 The user (jon) works on this repo from two machines (a Mac Mini and a MacBook
