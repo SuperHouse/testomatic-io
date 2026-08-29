@@ -4,13 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "testomatic-io"
-version = "0.1.0"
+version = "0.1.1"
 description = "Hardware abstraction layer for the I/O features of the Testomatic chassis and test modules"
 readme = "README.md"
 authors = [{name = "Jonathan Oxer", email = "jon@oxer.com.au"}]
 requires-python = ">=3.11"
 dependencies = [
     "adafruit-blinka",
+    # Blinka's own board/pin detection (triggered merely by `import board`, even though this
+    # package only uses it for I2C) imports RPi.GPIO on a Raspberry Pi. Plain RPi.GPIO breaks on
+    # current Raspberry Pi OS (Bookworm's renumbered gpiochip) with a `ModuleNotFoundError` deep
+    # inside adafruit_blinka that gives no hint the real fix is a missing GPIO backend. rpi-lgpio
+    # is a drop-in replacement (same `RPi.GPIO` import name) built on lgpio's gpiochip
+    # character-device API, so it works unmodified across Pi 3/4/5 and old/new kernels alike --
+    # same rationale as the gpiod dependency below, just for Blinka's side rather than ours.
+    "rpi-lgpio",
     # Modern Linux GPIO character-device API, used instead of Blinka's
     # digitalio for the fixed relay/button/beeper/interrupt pins -- works
     # identically across Pi 3/4/5 with no board-specific backend (unlike
