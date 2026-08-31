@@ -8,6 +8,13 @@ version = "0.1.1"
 description = "Hardware abstraction layer for the I/O features of the Testomatic chassis and test modules"
 readme = "README.md"
 authors = [{name = "Jonathan Oxer", email = "jon@oxer.com.au"}]
+maintainers = [{name = "Jonathan Oxer", email = "jon@oxer.com.au"}]
+classifiers = [
+    "Topic :: Software Development :: Embedded Systems",
+    "Topic :: System :: Hardware :: Hardware Drivers",
+    "License :: OSI Approved :: MIT License",
+]
+license = {text = "MIT"}
 requires-python = ">=3.11"
 dependencies = [
     "adafruit-blinka",
@@ -50,6 +57,7 @@ dev = ["pytest>=7"]
 
 [project.urls]
 Homepage = "https://github.com/SuperHouse/testomatic-io"
+bugs = "https://github.com/SuperHouse/testomatic-io/issues"
 
 [tool.setuptools.packages.find]
 include = ["testomatic_io*"]
