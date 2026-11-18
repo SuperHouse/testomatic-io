@@ -12,6 +12,10 @@ RAIL_3V3_RELAY_PIN = "GPIO22"
 RAIL_5V_RELAY_PIN = "GPIO27"
 RAIL_12V_RELAY_PIN = "GPIO17"
 
+# TCA9548A mux the IOMODs sit behind, I2C bus 1. The colour sensor
+# disconnects its channels before each read -- see colour_sensor.py.
+IOMOD_MUX_ADDRESS = 0x70
+
 # Power rail sensors: INA260, I2C bus 1, NOT behind the TCA9548A mux
 RAIL_3V3_SENSOR_ADDRESS = 0x42
 RAIL_5V_SENSOR_ADDRESS = 0x41

@@ -27,6 +27,7 @@ underlying numeric channel (0-7) on the TCA9548A multiplexer.
 import board
 import tca9548a
 
+from .. import pinout
 from .constants import INPUT, OUTPUT, ADC, DAC
 from .drivers import identify_driver
 
@@ -129,7 +130,7 @@ class IOModManager:
 
             # Create the TCA9548A object
             self.tca = tca9548a.TCA9548A(
-                tca9548a.TCA9548A_DEFAULT_ADDRESS,
+                pinout.IOMOD_MUX_ADDRESS,
                 i2c_bus=BlinkaI2CAdapter(i2c_bus),
             )
             self._initialized = True

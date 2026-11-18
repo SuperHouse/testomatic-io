@@ -21,7 +21,7 @@ is two distinct physical devices, each with its own top-level facade class:
 
 Each facade groups its subsystems into sub-namespaces (`chassis.iomod`,
 `chassis.power`, `chassis.interrupts`, `chassis.button`, `chassis.beeper`,
-`chassis.hat_eeprom`, `test_module.eeprom`) rather than exposing one flat set
+`chassis.colour_sensor`, `chassis.hat_eeprom`, `test_module.eeprom`) rather than exposing one flat set
 of methods — see `README.md` for the full API.
 
 ## Commands
@@ -90,6 +90,7 @@ Unlike IOMODs, these are fixed, known hardware on fixed GPIO pins / I2C addresse
 - `testomatic_io/power/` — `PowerRails` (GPIO relay control), `PowerSensors` (INA260, direct on I2C bus 1, **not** behind the mux), and `Power` (the `chassis.power` facade combining both per rail — `rail_3v3()`/`read_3v3()` etc., returning a `PowerReading(voltage, current, power)` namedtuple).
 - `testomatic_io/interrupts.py` — `Interrupts.is_asserted()` reads the single GPIO pin that all IOMOD interrupts are OR'd onto (external pull-up, active-low). It only reports that *some* module needs servicing; identifying which one is left to the caller, by polling `chassis.iomod`'s modules.
 - `testomatic_io/button.py` / `beeper.py` — straightforward GPIO input/output wrappers for the external button and piezo beeper.
+- `testomatic_io/colour_sensor.py` — `ColourSensor` (`chassis.colour_sensor`), a VEML3328SL RGB/clear/IR sensor for the `LED_SPECTRAL_READING` Test Step. The exception to "fixed addresses" here: its I2C address and optional mux address/channel come from the Test Suite, so they're per-call `read()` arguments, not `pinout.py` entries. It uses **smbus2 directly** (opened lazily on first read): the sensor's word reads need a repeated start, which `tca9548a` channel objects' separate `writeto`/`readfrom` can't do. Its address `0x10` clashes with the IOMOD AD5593R, so each read zeroes the IOMOD mux (`pinout.IOMOD_MUX_ADDRESS`) first and its own mux after. Register sequence first verified by hand on Tester3 (mux 0x71 ch 0) on 2026-11-18; this module itself not yet run on hardware.
 - `testomatic_io/eeprom.py` — `Cat24C32`, shared by both `chassis.hat_eeprom` (0x50) and `test_module.eeprom` (0x51).
 - `testomatic_io/i2c_probe.py` — `probe_i2c_device(factory, address, name)`, a shared helper for constructing wrappers around these fixed-address devices without crashing when nothing responds on the bus (unplugged Test Module, sensor not fitted, etc.). CircuitPython device drivers typically probe the bus inside their own `__init__` and raise `ValueError`/`OSError` if absent (see issue #4); this traps that and returns `None` instead, so callers can expose a `present` flag and raise a clear `RuntimeError` from their own read/write methods rather than letting the raw probe exception propagate. Used by `Cat24C32` and `PowerSensors` — reach for it whenever a new fixed I2C device wrapper is added.
 

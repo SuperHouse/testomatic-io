@@ -1,7 +1,7 @@
 """
 Chassis -- the fixed Testomatic enclosure: IOMODs, power rail control and
 sensing, the IOMOD interrupt line, the external button, the piezo beeper,
-and the chassis identity EEPROM.
+the LED colour sensor, and the chassis identity EEPROM.
 
 Does NOT include the Test Module (see testomatic_io.test_module.TestModule)
 -- that's a separate, swappable physical device that plugs into the chassis.
@@ -14,6 +14,7 @@ from .power import Power
 from .interrupts import Interrupts
 from .button import Button
 from .beeper import Beeper
+from .colour_sensor import ColourSensor
 from .eeprom import Cat24C32
 from .gpio import open_i2c_bus0
 from . import pinout
@@ -28,6 +29,7 @@ class Chassis:
         self.interrupts = Interrupts()
         self.button = Button()
         self.beeper = Beeper()
+        self.colour_sensor = ColourSensor()
         self.hat_eeprom = None
         self._initialized = False
 
@@ -53,6 +55,9 @@ class Chassis:
         self.interrupts.init()
         self.button.init()
         self.beeper.init()
+        # Opens its own smbus2 handle on bus 1 at first read, not the Blinka
+        # bus above -- see colour_sensor.py for why.
+        self.colour_sensor.init()
         self.hat_eeprom = Cat24C32(i2c_bus0, pinout.CHASSIS_EEPROM_ADDRESS)
 
         self._initialized = True

@@ -4,5 +4,6 @@ gpiod>=2.0.2
 ad5593r>=0.3.0
 mcp23008>=0.1.0
 tca9548a>=0.1.0
+smbus2
 adafruit-circuitpython-ina260
 adafruit-circuitpython-24lc32

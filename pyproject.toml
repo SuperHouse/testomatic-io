@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "testomatic-io"
-version = "0.1.1"
+version = "0.2.0"
 description = "Hardware abstraction layer for the I/O features of the Testomatic chassis and test modules"
 readme = "README.md"
 authors = [{name = "Jonathan Oxer", email = "jon@oxer.com.au"}]
@@ -46,6 +46,10 @@ dependencies = [
     # the mux and downstream drivers. See testomatic_io/iomod/manager.py's
     # BlinkaI2CAdapter, which wraps the upstream Blinka bus once instead.
     "tca9548a>=0.1.0",
+    # Direct I2C access for the colour sensor (needs repeated-start word
+    # reads) -- see testomatic_io/colour_sensor.py. Was already installed
+    # transitively via the three packages above.
+    "smbus2",
     "adafruit-circuitpython-ina260",
     "adafruit-circuitpython-24lc32",
 ]

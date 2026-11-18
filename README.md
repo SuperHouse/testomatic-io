@@ -11,7 +11,7 @@ The Testomatic hardware is two distinct physical devices:
 - **Chassis** — the fixed enclosure: IOMOD I/O expander modules (behind a
   TCA9548A I2C multiplexer), the 3.3V/5V/12V power rail relays and INA260
   sensors, the IOMOD interrupt line, the external "test start" button, the
-  piezo beeper, and the chassis's own identity EEPROM.
+  piezo beeper, the LED colour sensor, and the chassis's own identity EEPROM.
 - **Test Module** — a swappable shim that plugs into the chassis to
   interface with a specific Device Under Test. Today that's just its
   identity EEPROM; more Test-Module-specific hardware and drivers will be
@@ -35,6 +35,7 @@ chassis.power.read_3v3()          # PowerReading(voltage, current, power)
 chassis.interrupts.is_asserted()
 chassis.button.pressed()
 chassis.beeper.beep(0.1)
+chassis.colour_sensor.read(0x10, mux_addr=0x71, mux_chan=0)   # ColourReading(clear, red, green, blue, ir, lux)
 chassis.hat_eeprom.read(0, 32)
 
 test_module.eeprom.read(0, 32)
@@ -51,6 +52,8 @@ test_module.eeprom.read(0, 32)
   onto
 - **Button**: read the external "test start" button
 - **Beeper**: drive the piezo beeper
+- **Colour sensor**: read RGB/clear/IR/lux from a VEML3328SL over a DUT's
+  LED, directly on the bus or behind a mux
 - **EEPROMs**: read/write the chassis identity EEPROM and the Test Module
   identity EEPROM (both CAT24C32, on I2C bus 0)
 
@@ -283,6 +286,28 @@ chassis.power.read_12v_available()
 ```
 Check whether a rail's INA260 sensor was detected on the bus, before calling
 `read_*`.
+
+#### `chassis.colour_sensor` — LED colour sensor
+
+```python
+chassis.colour_sensor.read(i2c_addr=0x10, mux_addr=None, mux_chan=None, integration_ms=100)
+```
+Take one reading from a VEML3328SL RGB/clear/IR colour sensor, used to check
+a Device Under Test's LEDs. Where the sensor sits is set per call, because it
+depends on the Test Module: pass `mux_addr`/`mux_chan` when it's behind a
+TCA9548A mux on I2C bus 1 (for example `mux_addr=0x71, mux_chan=0`).
+
+Returns a `ColourReading(clear, red, green, blue, ir, lux)` namedtuple. The
+channels are raw 16-bit counts. `lux` is estimated from the green channel and
+is only approximate for anything other than a white LED. Each call powers the
+sensor on, waits 2.5× `integration_ms`, reads, and shuts it down again.
+`integration_ms` is 50, 100, 200 or 400. Use a shorter time if a channel reads
+65535 (saturated). Raises `RuntimeError` if nothing responds or the device ID
+is wrong.
+
+The sensor shares address `0x10` with the AD5593R on the IOMODs, so each read
+first disconnects every IOMOD mux channel, and disconnects its own mux
+channel afterwards.
 
 #### `chassis.interrupts`
 
