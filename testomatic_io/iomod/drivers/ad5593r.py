@@ -78,12 +78,22 @@ class AD5593RDriver(ExpanderDriver):
         # cannot read. A caller sets it with set_vdd(); until then the safe
         # value is assumed. See DEFAULT_VDD.
         self._vdd = DEFAULT_VDD
+        # The ADC buffer is also chip-wide (GEN_CTRL_REG bit 8, ADC_BUF_EN).
+        # It is off after reset. On by default: without it, each conversion
+        # charges 28.9 pF from the pin; with it, 5.8 pF (data sheet Rev. H,
+        # "Calculating ADC Input Current"). That lets a voltage divider in
+        # front of the pin use about 5x larger resistors (register#173). The
+        # cost is a dead band of 0-5 mV at the bottom of the range (data
+        # sheet Table 2, note 1). Precharge (bit 9) stays off, so the buffer
+        # is always powered while it is enabled.
+        self._adc_buffer = True
 
     def pin_mode(self, pin, mode):
         if mode == ADC:
             self._chip.pin_mode(pin, PinMode.ADC)
             self._chip.set_external_reference(False, INTERNAL_VREF)  # ensure internal Vref is active
             self._chip.set_adc_range_2x(self._adc_range == 2)
+            self._chip.enable_adc_buffer(self._adc_buffer)
         elif mode == DAC:
             self._chip.pin_mode(pin, PinMode.DAC)
             self._chip.set_external_reference(False, INTERNAL_VREF)  # ensure internal Vref is active
@@ -149,6 +159,13 @@ class AD5593RDriver(ExpanderDriver):
             raise ValueError(f"Invalid ADC range {range}. Use 1 (1x Vref) or 2 (2x Vref).")
         self._adc_range = range
         self._chip.set_adc_range_2x(range == 2)
+
+    def get_adc_buffer(self):
+        return self._adc_buffer
+
+    def set_adc_buffer(self, enabled):
+        self._adc_buffer = bool(enabled)
+        self._chip.enable_adc_buffer(self._adc_buffer)
 
     def get_vdd(self):
         return self._vdd

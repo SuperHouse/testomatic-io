@@ -426,6 +426,36 @@ class IOModManager:
         module.set_adc_range(range)
         print(f"Module {_module_letter(module_id)}: ADC range set to {'2x Vref' if range == 2 else 'Vref'}")
 
+    def get_adc_buffer(self, module_id):
+        """
+        Get whether the ADC input buffer of the specified module is enabled
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+
+        Returns:
+            bool
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        return module.get_adc_buffer()
+
+    def set_adc_buffer(self, module_id, enabled=True):
+        """
+        Enable or disable the ADC input buffer of the specified module. It
+        applies to every ADC pin on the module. It is enabled by default on
+        the AD5593R, so that a voltage divider in front of a pin can use
+        larger resistors. Disable it only to compare readings.
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+            enabled (bool): True to enable the buffer (default)
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        module.set_adc_buffer(enabled)
+        print(f"Module {_module_letter(module_id)}: ADC buffer {'enabled' if enabled else 'disabled'}")
+
     def get_vdd(self, module_id):
         """
         Get the VDD that the driver uses for the specified module

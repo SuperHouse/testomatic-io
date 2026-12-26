@@ -117,6 +117,17 @@ def test_set_vdd_and_adc_range_reach_the_cached_driver():
     assert iomod.is_over_range("A", 4095) is True
 
 
+def test_adc_buffer_setting_reaches_the_cached_driver():
+    iomod = IOModManager()
+    iomod.init(i2c_bus=FakeBlinkaBus())
+
+    assert iomod.get_adc_buffer("A") is True
+    iomod.set_adc_buffer("A", False)
+
+    assert iomod.get_adc_buffer("A") is False
+    iomod._get_module(0)._chip.enable_adc_buffer.assert_called_with(False)
+
+
 def test_set_vdd_on_a_digital_only_module_raises_not_implemented():
     iomod = IOModManager()
     iomod.init(i2c_bus=FakeBlinkaBus())

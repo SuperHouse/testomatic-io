@@ -58,6 +58,45 @@ def test_adc_pin_mode_sets_adc_range_not_dac_range():
     driver._chip.set_dac_range_2x.assert_not_called()
 
 
+def test_adc_pin_mode_enables_the_adc_buffer_by_default():
+    driver = AD5593RDriver(i2c_adapter=None)
+
+    driver.pin_mode(3, ADC)
+
+    assert driver.get_adc_buffer() is True
+    driver._chip.enable_adc_buffer.assert_called_once_with(True)
+    driver._chip.enable_adc_buffer_pre_charge.assert_not_called()
+
+
+def test_dac_and_digital_pin_modes_leave_the_adc_buffer_alone():
+    driver = AD5593RDriver(i2c_adapter=None)
+
+    driver.pin_mode(3, DAC)
+    driver.pin_mode(4, INPUT)
+
+    driver._chip.enable_adc_buffer.assert_not_called()
+
+
+def test_set_adc_buffer_writes_the_chip_and_is_reapplied_in_adc_mode():
+    driver = AD5593RDriver(i2c_adapter=None)
+
+    driver.set_adc_buffer(False)
+    driver._chip.enable_adc_buffer.assert_called_once_with(False)
+    driver._chip.enable_adc_buffer.reset_mock()
+
+    driver.analog_read(3)
+
+    assert driver.get_adc_buffer() is False
+    driver._chip.enable_adc_buffer.assert_called_once_with(False)
+
+
+def test_mcp23008_has_no_adc_buffer_setting():
+    driver = MCP23008Driver(i2c_adapter=None)
+
+    with pytest.raises(NotImplementedError):
+        driver.set_adc_buffer(True)
+
+
 # ---- ADC range and VDD (testomatic-io#9) ----
 
 

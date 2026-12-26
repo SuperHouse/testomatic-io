@@ -257,6 +257,8 @@ chassis.iomod.get_adc_range(module_id)
 chassis.iomod.get_adc_full_scale(module_id)
 chassis.iomod.adc_code_to_voltage(module_id, value)
 chassis.iomod.is_over_range(module_id, value)
+chassis.iomod.set_adc_buffer(module_id, enabled=True)
+chassis.iomod.get_adc_buffer(module_id)
 ```
 ADC range and module VDD (chip-dependent). The ADC uses the 2x Vref range by
 default. On the AD5593R with the internal 2.5V reference, that is 0-5V. A
@@ -277,6 +279,14 @@ over range may be capped, so do not use it as a measurement.
 | 2x        | 5V   | 4.75V             | 1.22 mV        |
 | 1x        | 3.3V | 2.5V              | 0.61 mV        |
 | 1x        | 5V   | 2.5V              | 0.61 mV        |
+
+The AD5593R ADC input buffer is enabled by default. Without it, each
+conversion charges 28.9 pF from the pin. With it, the pin charges only
+5.8 pF (AD5593R data sheet Rev. H, "Calculating ADC Input Current"), so a
+source with a higher resistance, such as a voltage divider, reads correctly.
+The cost is a dead band of 0-5 mV at the bottom of the range. The buffer
+applies to every ADC pin on the module. Use `set_adc_buffer(module_id, False)`
+only to compare readings.
 
 The ADC range applies to every ADC pin on the module. A raw `analog_read()`
 value for one voltage at 2x is half of the value at 1x.
@@ -414,6 +424,7 @@ To support a new I/O expander chip:
    `digital_write`, `digital_read`, `toggle`, and where applicable
    `analog_read`, `analog_write`, `read_voltage`, `adc_code_to_voltage`,
    `get_adc_full_scale`, `is_over_range`, `get_adc_range`, `set_adc_range`,
+   `get_adc_buffer`, `set_adc_buffer`,
    `get_vdd`, `set_vdd`, `set_vref`, `get_vref`, `get_dac_range`,
    `set_dac_range`, `set_ldac_mode`, `reset`). Operations a
    chip doesn't support can be left unimplemented — the base class raises

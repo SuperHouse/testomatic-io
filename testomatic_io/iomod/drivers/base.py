@@ -73,6 +73,18 @@ class ExpanderDriver:
     def set_adc_range(self, range):
         raise NotImplementedError(f"{self.NAME} does not support analog input")
 
+    def get_adc_buffer(self):
+        """True if the chip's ADC input buffer is enabled"""
+        raise NotImplementedError(f"{self.NAME} does not support an ADC buffer setting")
+
+    def set_adc_buffer(self, enabled):
+        """
+        Enable or disable the chip's ADC input buffer. The buffer reduces the
+        charge that each conversion takes from the pin, so a source with a
+        higher resistance (e.g. a voltage divider) reads correctly.
+        """
+        raise NotImplementedError(f"{self.NAME} does not support an ADC buffer setting")
+
     def get_vdd(self):
         """The module VDD (V) that this driver uses for its full scale"""
         raise NotImplementedError(f"{self.NAME} does not support a VDD setting")
