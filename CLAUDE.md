@@ -26,7 +26,13 @@ of methods — see `README.md` for the full API.
 
 ## Commands
 
-There is no test suite, linter, or CI configured yet.
+There is no linter or CI configured yet. The tests in `tests/` run on a dev machine with no Raspberry Pi: `tests/conftest.py` stubs every hardware package. The full dependency list does not install on macOS (`rpi-lgpio` needs a Pi), so a dev venv needs only `pytest` and `smbus2`:
+
+```bash
+python3.13 -m venv venv && xattr -w com.dropbox.ignored 1 venv
+venv/bin/pip install pytest smbus2
+venv/bin/python -m pytest
+```
 
 ```bash
 # Editable install for local development (pulls in adafruit-blinka, tca9548a driver, etc.)
@@ -54,7 +60,7 @@ Modules are referenced by letter (`'A'`-`'H'`, preferred) or by numeric TCA9548A
 
 Expander chip support is pluggable so new chip types can be added without touching `IOModManager`:
 
-- `testomatic_io/iomod/drivers/base.py` — `ExpanderDriver`, the interface every chip driver implements: `pin_mode`, `digital_write`/`digital_read`, `toggle`, `analog_read`/`analog_write`, `read_voltage`, `set_vref`/`get_vref`, `set_dac_range`/`get_dac_range`, `set_ldac_mode`, `reset`, plus a `probe(i2c_adapter, address)` classmethod used for auto-detection. Operations a chip doesn't support are left unimplemented and raise `NotImplementedError` via the base class.
+- `testomatic_io/iomod/drivers/base.py` — `ExpanderDriver`, the interface every chip driver implements: `pin_mode`, `digital_write`/`digital_read`, `toggle`, `analog_read`/`analog_write`, `read_voltage`, `adc_code_to_voltage`, `get_adc_full_scale`, `is_over_range`, `set_adc_range`/`get_adc_range`, `set_vdd`/`get_vdd`, `set_vref`/`get_vref`, `set_dac_range`/`get_dac_range`, `set_ldac_mode`, `reset`, plus a `probe(i2c_adapter, address)` classmethod used for auto-detection. Operations a chip doesn't support are left unimplemented and raise `NotImplementedError` via the base class.
 - `testomatic_io/iomod/drivers/__init__.py` — `DRIVERS`, the ordered list of registered driver classes, and `identify_driver(i2c_adapter, addresses)`, which checks each I2C address found on a module's channel against each driver's `probe()`.
 - `testomatic_io/iomod/drivers/ad5593r.py` — `AD5593RDriver`, the reference implementation, at I2C address `0x10`.
 - `testomatic_io/iomod/manager.py`'s `IOModManager._get_module()` scans a module's channel (`ChannelI2CAdapter.scan()`), calls `identify_driver()`, and instantiates whichever driver matches — no chip type is ever hardcoded. `scan_modules()` does the same per channel to report which modules are populated.
@@ -68,6 +74,14 @@ This same shape of problem — "many drivers, auto-detected, chosen per unit" �
 `testomatic_io/iomod/drivers/ad5593r.py` delegates the AD5593R register-level protocol to the `ad5593r` package (`>=0.3.0`, pinned in `pyproject.toml`/`requirements.txt`) instead of reimplementing it in-house, which is how this driver worked until this migration. That was only possible once the package accepted an injectable I2C transport — `AD5593R(device_address, i2c_bus=..., bus_number=1)`, added upstream in the sibling repo `../ad5593r` (source of the PyPI package, at `/Users/jon/src/ad5593r`) — so its `i2c_bus` can be handed `ChannelI2CAdapter` directly and routed through the TCA9548A multiplexer's per-channel addressing. Before that, the published package always opened its own `smbus2.SMBus(bus_number)` scoped to a Linux bus number, with no way to route it through the mux, which is why the earlier in-house implementation (ported from `old/ad5593r/ad5593r_library.py`) existed at all.
 
 The package's `pin_mode(pin, mode)` (added in its own v0.3.0) handles single-pin function configuration; `AD5593RDriver` layers on top of it for the parts the package doesn't expose as a single call — activating the internal Vref and setting ADC/DAC range whenever a pin is configured as `ADC`/`DAC` (see `pin_mode()`), and tracking the chip-wide DAC range itself since the package has no getter for it (see `_dac_range` in `__init__`).
+
+**ADC range and VDD (testomatic-io#9).** The driver also tracks the chip-wide ADC range (`_adc_range`, default 2x, the same as the DAC; before #9 the ADC was always 1x) and the module VDD (`_vdd`, default 3.3V). The Test Pin Carrier Board wiring sets VDD to 3.3V or 5V for each module, and the driver cannot read it, so callers set it with `set_vdd()`. 3.3V is the default because it is safe: a 5V module refuses some readings it could make, but a reading capped at VDD never looks valid. Three things to know:
+
+- The `ad5593r` package's `get_vref()` returns the reference only (2.5V), without the 2x gain. `adc_code_to_voltage()` multiplies by `_adc_range` itself. Before #9, `read_voltage()` used `get_vref()` alone, which was only correct because the ADC was always 1x.
+- `get_adc_full_scale()` is `min(vref x range, vdd x (1 - VDD_TOLERANCE))`. `VDD_TOLERANCE` (5%) allows for a real VDD below nominal: the input cannot go above the real VDD, so a capped reading must still count as over range. The 5% is an estimate of regulator tolerance, not a measured value.
+- `is_over_range()` also treats the top code (4095) as over range. At 1x the full scale is set by the range, and code 4095 converts to 2.4994V, just below it.
+
+Not yet verified on hardware: the 2x ADC range on a 3.3V and a 5V module, compared with a meter (see #9, "Checks before release").
 
 This same reuse-over-reimplement approach was followed for the two new I2C-based subsystems added in the `testomatic-io` restructure: `power/sensors.py`'s `PowerSensors` wraps the published `adafruit-circuitpython-ina260` package, and `eeprom.py`'s `Cat24C32` wraps the published `adafruit-circuitpython-24lc32` package (the Microchip 24LC32 is pin/protocol-compatible with the CAT24C32 chips actually fitted).
 

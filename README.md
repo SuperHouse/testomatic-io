@@ -250,6 +250,38 @@ chassis.iomod.set_ldac_mode(module_id, mode)
 Voltage reference and DAC range management (chip-dependent).
 
 ```python
+chassis.iomod.set_vdd(module_id, vdd)
+chassis.iomod.get_vdd(module_id)
+chassis.iomod.set_adc_range(module_id, range=2)
+chassis.iomod.get_adc_range(module_id)
+chassis.iomod.get_adc_full_scale(module_id)
+chassis.iomod.adc_code_to_voltage(module_id, value)
+chassis.iomod.is_over_range(module_id, value)
+```
+ADC range and module VDD (chip-dependent). The ADC uses the 2x Vref range by
+default. On the AD5593R with the internal 2.5V reference, that is 0-5V. A
+pin voltage cannot go above the module's VDD, which the Test Pin Carrier
+Board wiring sets to 3.3V or 5V. The driver cannot read VDD, so call
+`set_vdd()` for each module. Until you do, the driver uses 3.3V, which is the
+safe value.
+
+`get_adc_full_scale()` gives the highest pin voltage that the module can
+measure: the lower of the ADC range and VDD, less 5% for a low VDD. To check a
+reading, read the raw value once with `analog_read()`, then use
+`is_over_range()` and `adc_code_to_voltage()` on that value. A value that is
+over range may be capped, so do not use it as a measurement.
+
+| ADC range | VDD  | Usable full scale | Volts per code |
+|-----------|------|-------------------|----------------|
+| 2x        | 3.3V | 3.135V            | 1.22 mV        |
+| 2x        | 5V   | 4.75V             | 1.22 mV        |
+| 1x        | 3.3V | 2.5V              | 0.61 mV        |
+| 1x        | 5V   | 2.5V              | 0.61 mV        |
+
+The ADC range applies to every ADC pin on the module. A raw `analog_read()`
+value for one voltage at 2x is half of the value at 1x.
+
+```python
 chassis.iomod.reset(module_id)
 ```
 Reset the specified module.
@@ -380,8 +412,10 @@ To support a new I/O expander chip:
    read an identifying register instead.
 3. Implement the operations the chip actually supports (`pin_mode`,
    `digital_write`, `digital_read`, `toggle`, and where applicable
-   `analog_read`, `analog_write`, `read_voltage`, `set_vref`, `get_vref`,
-   `get_dac_range`, `set_dac_range`, `set_ldac_mode`, `reset`). Operations a
+   `analog_read`, `analog_write`, `read_voltage`, `adc_code_to_voltage`,
+   `get_adc_full_scale`, `is_over_range`, `get_adc_range`, `set_adc_range`,
+   `get_vdd`, `set_vdd`, `set_vref`, `get_vref`, `get_dac_range`,
+   `set_dac_range`, `set_ldac_mode`, `reset`). Operations a
    chip doesn't support can be left unimplemented — the base class raises
    `NotImplementedError` for them.
 4. Register the class in `DRIVERS` in `testomatic_io/iomod/drivers/__init__.py`.

@@ -50,6 +50,40 @@ class ExpanderDriver:
     def read_voltage(self, pin, average=1):
         raise NotImplementedError(f"{self.NAME} does not support analog input")
 
+    def adc_code_to_voltage(self, value):
+        """Convert a raw analog_read() value to the voltage at the pin"""
+        raise NotImplementedError(f"{self.NAME} does not support analog input")
+
+    def get_adc_full_scale(self):
+        """
+        The highest pin voltage (V) that the ADC can measure as configured:
+        the lower of the ADC range and the module's VDD, less a tolerance
+        for VDD being low. A reading at or above it may be capped.
+        """
+        raise NotImplementedError(f"{self.NAME} does not support analog input")
+
+    def is_over_range(self, value):
+        """True if a raw analog_read() value is at or above get_adc_full_scale()"""
+        raise NotImplementedError(f"{self.NAME} does not support analog input")
+
+    def get_adc_range(self):
+        """ADC range multiplier: 1 (1x Vref) or 2 (2x Vref)"""
+        raise NotImplementedError(f"{self.NAME} does not support analog input")
+
+    def set_adc_range(self, range):
+        raise NotImplementedError(f"{self.NAME} does not support analog input")
+
+    def get_vdd(self):
+        """The module VDD (V) that this driver uses for its full scale"""
+        raise NotImplementedError(f"{self.NAME} does not support a VDD setting")
+
+    def set_vdd(self, vdd):
+        """
+        Tell the driver the module VDD, which the Test Pin Carrier Board
+        wiring sets and the driver cannot read
+        """
+        raise NotImplementedError(f"{self.NAME} does not support a VDD setting")
+
     def set_vref(self, activate):
         raise NotImplementedError(f"{self.NAME} does not support a voltage reference")
 

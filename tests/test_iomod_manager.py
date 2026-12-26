@@ -97,3 +97,32 @@ def test_get_module_raises_for_empty_channel():
         raise AssertionError("expected RuntimeError for a channel with no expander")
     except RuntimeError:
         pass
+
+
+def test_set_vdd_and_adc_range_reach_the_cached_driver():
+    """The settings are kept on the driver instance, which the manager
+    caches, so they stay set for every later call on that module."""
+    iomod = IOModManager()
+    iomod.init(i2c_bus=FakeBlinkaBus())
+    driver = iomod._get_module(0)
+    driver._chip.get_vref.return_value = 2.5
+
+    iomod.set_vdd("A", 5.0)
+    iomod.set_adc_range("A", 2)
+
+    assert iomod.get_vdd("A") == 5.0
+    assert iomod.get_adc_range("A") == 2
+    assert iomod.get_adc_full_scale("A") == 4.75
+    assert iomod.adc_code_to_voltage("A", 2048) == 2.5
+    assert iomod.is_over_range("A", 4095) is True
+
+
+def test_set_vdd_on_a_digital_only_module_raises_not_implemented():
+    iomod = IOModManager()
+    iomod.init(i2c_bus=FakeBlinkaBus())
+
+    try:
+        iomod.set_vdd("D", 3.3)
+        raise AssertionError("expected NotImplementedError for an MCP23008 module")
+    except NotImplementedError:
+        pass

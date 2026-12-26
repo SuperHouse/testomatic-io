@@ -26,6 +26,27 @@ from .base import ExpanderDriver
 #: I2C address the AD5593R responds at on IOMOD hardware
 DEFAULT_ADDRESS = 0x10
 
+#: The ADC is 12-bit: codes 0-4095, and a code is a fraction of 4096.
+ADC_CODES = 4096
+
+#: The internal reference voltage. This driver always uses it.
+INTERNAL_VREF = 2.5
+
+#: IOMOD VDD values that the Test Pin Carrier Board wiring can select.
+VDD_CHOICES = (3.3, 5.0)
+
+#: VDD to assume until a caller sets the real value (testomatic-io#9). This is
+#: the lower of the two choices, so the full scale is never overstated: a
+#: 5 V module refuses some readings it could make, but a reading capped at
+#: VDD never looks valid.
+DEFAULT_VDD = 3.3
+
+#: Allowance for the real VDD being lower than its nominal value (regulator
+#: tolerance). An input cannot go above the real VDD, so a reading capped at
+#: a VDD of, say, 4.85 V must still count as over range on a "5 V" module.
+#: The usable full scale is therefore VDD * (1 - VDD_TOLERANCE).
+VDD_TOLERANCE = 0.05
+
 _PIN_MODES = {
     INPUT: PinMode.INPUT,
     OUTPUT: PinMode.OUTPUT,
@@ -48,15 +69,24 @@ class AD5593RDriver(ExpanderDriver):
         # get_dac_range() can report it back and pin_mode(DAC) can reapply
         # it without needing a package-level getter.
         self._dac_range = 2  # 2x Vref, matching this driver's historical default
+        # ADC range is also chip-wide (one bit in the general control
+        # register, separate from the DAC bit). 2x Vref is the default, the
+        # same as the DAC (testomatic-io#9). Before that issue the ADC was
+        # always 1x.
+        self._adc_range = 2
+        # VDD is set by the Test Pin Carrier Board wiring, which this driver
+        # cannot read. A caller sets it with set_vdd(); until then the safe
+        # value is assumed. See DEFAULT_VDD.
+        self._vdd = DEFAULT_VDD
 
     def pin_mode(self, pin, mode):
         if mode == ADC:
             self._chip.pin_mode(pin, PinMode.ADC)
-            self._chip.set_external_reference(False, 2.5)  # ensure internal Vref is active
-            self._chip.set_adc_range_2x(False)  # 1x Vref, matching this driver's historical default
+            self._chip.set_external_reference(False, INTERNAL_VREF)  # ensure internal Vref is active
+            self._chip.set_adc_range_2x(self._adc_range == 2)
         elif mode == DAC:
             self._chip.pin_mode(pin, PinMode.DAC)
-            self._chip.set_external_reference(False, 2.5)  # ensure internal Vref is active
+            self._chip.set_external_reference(False, INTERNAL_VREF)  # ensure internal Vref is active
             self._chip.set_dac_range_2x(self._dac_range == 2)
         elif mode in _PIN_MODES:
             self._chip.pin_mode(pin, _PIN_MODES[mode])
@@ -87,15 +117,52 @@ class AD5593RDriver(ExpanderDriver):
         self._chip.analog_write(pin, value)
 
     def read_voltage(self, pin, average=1):
-        vref = self._chip.get_vref()
-        value = self.analog_read(pin, average)
-        return (value / 4096) * vref
+        return self.adc_code_to_voltage(self.analog_read(pin, average))
+
+    def adc_code_to_voltage(self, value):
+        # The ad5593r package's get_vref() returns the reference voltage
+        # only: it does not include the 2x ADC gain. Before testomatic-io#9
+        # this method used get_vref() alone, which was only correct because
+        # the ADC was always 1x.
+        return (value / ADC_CODES) * self._chip.get_vref() * self._adc_range
+
+    def get_adc_full_scale(self):
+        # The input cannot go above VDD, so at 2x with a 3.3 V VDD the
+        # usable full scale is set by VDD, not by 2 x Vref.
+        return min(self._chip.get_vref() * self._adc_range, self._vdd * (1 - VDD_TOLERANCE))
+
+    def is_over_range(self, value):
+        # A code at or above the usable full scale may be a capped reading.
+        # At 2x with a 3.3 V VDD the usable full scale is 3.135 V (code
+        # 2569), not code 4095, so a check for 4095 alone does not find it.
+        # The top code is also always over range: when the range (not VDD)
+        # sets the full scale, code 4095 converts to just below it (2.4994 V
+        # at 1x), so the voltage test alone would never find a capped
+        # reading.
+        return value >= ADC_CODES - 1 or self.adc_code_to_voltage(value) >= self.get_adc_full_scale()
+
+    def get_adc_range(self):
+        return self._adc_range
+
+    def set_adc_range(self, range):
+        if range not in (1, 2):
+            raise ValueError(f"Invalid ADC range {range}. Use 1 (1x Vref) or 2 (2x Vref).")
+        self._adc_range = range
+        self._chip.set_adc_range_2x(range == 2)
+
+    def get_vdd(self):
+        return self._vdd
+
+    def set_vdd(self, vdd):
+        if vdd not in VDD_CHOICES:
+            raise ValueError(f"Invalid VDD {vdd}. Use one of {VDD_CHOICES}.")
+        self._vdd = vdd
 
     def set_vref(self, activate):
         # AD5593R hardware here only ever uses the internal 2.5V reference;
         # "activate" selects it, "deactivate" switches to (unconfigured)
         # external reference -- there's no voltage to supply for that case.
-        self._chip.set_external_reference(not activate, 2.5)
+        self._chip.set_external_reference(not activate, INTERNAL_VREF)
 
     def get_vref(self):
         return self._chip.get_vref()

@@ -395,6 +395,118 @@ class IOModManager:
         module.set_dac_range(range)
         print(f"Module {_module_letter(module_id)}: DAC range set to {'2x Vref' if range == 2 else 'Vref'}")
 
+    def get_adc_range(self, module_id):
+        """
+        Get ADC range setting for the specified module
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+
+        Returns:
+            int: ADC range (1 = 1x Vref, 2 = 2x Vref)
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        adc_range = module.get_adc_range()
+        print(f"Module {_module_letter(module_id)}: ADC range = {adc_range}x Vref")
+        return adc_range
+
+    def set_adc_range(self, module_id, range=2):
+        """
+        Set ADC range for the specified module. The range applies to every
+        ADC pin on the module. A raw analog_read() value for one voltage at
+        2x is half of the value at 1x.
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+            range (int): ADC range setting (1 = Vref, 2 = 2x Vref, default: 2)
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        module.set_adc_range(range)
+        print(f"Module {_module_letter(module_id)}: ADC range set to {'2x Vref' if range == 2 else 'Vref'}")
+
+    def get_vdd(self, module_id):
+        """
+        Get the VDD that the driver uses for the specified module
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+
+        Returns:
+            float: VDD in volts
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        vdd = module.get_vdd()
+        print(f"Module {_module_letter(module_id)}: VDD = {vdd}V")
+        return vdd
+
+    def set_vdd(self, module_id, vdd):
+        """
+        Tell the driver the VDD of the specified module. The Test Pin
+        Carrier Board wiring sets VDD, and the driver cannot read it. Until
+        this is called, the driver assumes its safe default (3.3V for the
+        AD5593R).
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+            vdd (float): VDD in volts (AD5593R: 3.3 or 5.0)
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        module.set_vdd(vdd)
+        print(f"Module {_module_letter(module_id)}: VDD set to {vdd}V")
+
+    def get_adc_full_scale(self, module_id):
+        """
+        Get the highest pin voltage the ADC of the specified module can
+        measure as configured: the lower of the ADC range and VDD, less a
+        tolerance for VDD being low
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+
+        Returns:
+            float: Usable full scale in volts
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        return module.get_adc_full_scale()
+
+    def adc_code_to_voltage(self, module_id, value):
+        """
+        Convert a raw analog_read() value from the specified module to the
+        voltage at the pin, so that a caller can read once and both check
+        is_over_range() and get the voltage
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+            value (int): Raw ADC value (0-4095)
+
+        Returns:
+            float: Voltage in volts
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        return module.adc_code_to_voltage(value)
+
+    def is_over_range(self, module_id, value):
+        """
+        True if a raw analog_read() value from the specified module is at or
+        above the usable full scale, so it may be capped and is not valid
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+            value (int): Raw ADC value (0-4095)
+
+        Returns:
+            bool
+        """
+        module_id = self._validate_module_id(module_id)
+        module = self._get_module(module_id)
+        return module.is_over_range(value)
+
     def reset(self, module_id):
         """
         Reset the specified module
