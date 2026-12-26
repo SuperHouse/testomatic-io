@@ -48,7 +48,7 @@ python examples/testomatic_io_example.py interactive
 
 #### Module addressing
 
-Modules are referenced by letter (`'A'`-`'H'`, preferred) or by numeric TCA9548A channel (`0`-`7`); `testomatic_io/iomod/manager.py`'s `_module_index`/`_module_letter` convert between the two, and `IOModManager._validate_module_id` normalizes any call's `module_id` to the numeric form before use. `scan_modules()` returns letters.
+Modules are referenced by letter (`'A'`-`'H'`, preferred) or by numeric TCA9548A channel (`0`-`7`); `testomatic_io/iomod/manager.py`'s `_module_index`/`_module_letter` convert between the two, and `IOModManager._validate_module_id` normalizes any call's `module_id` to the numeric form before use. `scan_modules()` returns letters. The current Testomatic chassis has only 7 IOMOD positions (A-G), but this library supports all 8 multiplexer channels on purpose, so that it also works with future chassis designs that have more or fewer positions (Jon, 2026-12-26).
 
 #### Driver abstraction (the core design)
 
