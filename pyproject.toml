@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "testomatic-io"
-version = "0.3.0"
+version = "0.4.0"
 description = "Hardware abstraction layer for the I/O features of the Testomatic chassis and test modules"
 readme = "README.md"
 authors = [{name = "Jonathan Oxer", email = "jon@oxer.com.au"}]

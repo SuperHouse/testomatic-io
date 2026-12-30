@@ -11,6 +11,8 @@ driver constructor or scanning the wrong channel. These tests cover that
 level directly.
 """
 
+import pytest
+
 import testomatic_io.iomod.manager as manager_module
 from testomatic_io.iomod import IOModManager
 from testomatic_io.iomod.drivers.ad5593r import AD5593RDriver
@@ -137,3 +139,33 @@ def test_set_vdd_on_a_digital_only_module_raises_not_implemented():
         raise AssertionError("expected NotImplementedError for an MCP23008 module")
     except NotImplementedError:
         pass
+
+
+def test_detect_type_gives_the_chip_name_or_none():
+    iomod = IOModManager()
+    iomod.init(i2c_bus=FakeBlinkaBus())
+
+    assert iomod.detect_type("A") == "AD5593R"
+    assert iomod.detect_type("d") == "MCP23008"
+    assert iomod.detect_type("B") is None
+    assert iomod.modules == {}  # no driver was initialized
+
+
+def test_detect_type_scans_again_and_ignores_the_cached_driver():
+    class EmptyBus(FakeBlinkaBus):
+        def scan(self):
+            return [0x70]
+
+    iomod = IOModManager()
+    iomod.init(i2c_bus=FakeBlinkaBus())
+    cached = iomod._get_module(0)
+    iomod.tca = manager_module.tca9548a.TCA9548A(
+        0x70, i2c_bus=manager_module.BlinkaI2CAdapter(EmptyBus()))
+
+    assert iomod.detect_type("A") is None
+    assert iomod.modules[0] is cached
+
+
+def test_detect_type_needs_init():
+    with pytest.raises(RuntimeError):
+        IOModManager().detect_type("A")

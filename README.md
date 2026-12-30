@@ -216,6 +216,13 @@ Scan for available modules and return a list of working module letters
 its I2C address.
 
 ```python
+chassis.iomod.detect_type(module_id)
+```
+Identify the chip that is fitted at one position now. Returns the chip name
+(`'AD5593R'`, `'MCP23008'`), or `None` if no supported chip answers. `None`
+can mean an empty position, a chip with no driver, or an SPI module.
+
+```python
 chassis.iomod.select_module(module_id)
 ```
 Validate that a module is present and ready for use.

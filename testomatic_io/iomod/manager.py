@@ -566,6 +566,30 @@ class IOModManager:
         module.toggle(pin)
         print(f"Module {_module_letter(module_id)}, Pin {pin}: Toggled")
 
+    def detect_type(self, module_id):
+        """
+        Identify the expander chip that is fitted at a position now
+
+        Always scans the multiplexer channel. It does not use or change the
+        cached driver, and it does not initialize the chip.
+
+        Args:
+            module_id: Module letter ('A'-'H', preferred) or numeric channel (0-7)
+
+        Returns:
+            str or None: The driver's NAME, e.g. 'AD5593R'. None if no
+            supported chip answers: the position is empty, or its chip has
+            no driver or is not on I2C.
+        """
+        module_id = self._validate_module_id(module_id)
+
+        if not self._initialized:
+            raise RuntimeError("IOMod manager not initialized. Call init() first.")
+
+        channel = self.tca[module_id]
+        driver_cls, _address = identify_driver(channel, channel.scan())
+        return driver_cls.NAME if driver_cls is not None else None
+
     def scan_modules(self):
         """
         Scan for available modules and return a list of working module letters
